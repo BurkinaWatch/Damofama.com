@@ -111,7 +111,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTracks(): Promise<Track[]> {
-    return await db.select().from(tracks);
+    return await db.select().from(tracks).orderBy(asc(tracks.id));
   }
 
   async createTrack(track: InsertTrack): Promise<Track> {
