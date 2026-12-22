@@ -632,14 +632,5 @@ async function seedDatabase() {
       console.log("Could not find Tounganata track to feature");
     }
 
-    // Seed Admin
-    const admin = await storage.getUserByUsername("admin");
-    if (!admin) {
-      await storage.createUser({
-        username: "admin",
-        password: "password123",
-        role: "admin",
-      });
-    }
   }
 }

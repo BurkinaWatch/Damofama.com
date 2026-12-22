@@ -6,7 +6,7 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  password: text("password").notNull(), // scrypt hash; never return through public API responses
   role: text("role").default("admin").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });

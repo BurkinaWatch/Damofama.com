@@ -8,12 +8,14 @@ import {
   type Message, type InsertMessage
 } from "@shared/schema";
 import { eq, desc, asc } from "drizzle-orm";
+import { hashPassword } from "./password";
 
 export interface IStorage {
   // User
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  upsertAdminUser(username: string, password: string): Promise<User>;
 
   // Content Blocks
   getContentBlocks(): Promise<ContentBlock[]>;
@@ -71,7 +73,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db.insert(users).values(insertUser).returning();
+    const [user] = await db
+      .insert(users)
+      .values({ ...insertUser, password: await hashPassword(insertUser.password) })
+      .returning();
+    return user;
+  }
+
+  async upsertAdminUser(username: string, password: string): Promise<User> {
+    const passwordHash = await hashPassword(password);
+    const [user] = await db
+      .insert(users)
+      .values({ username, password: passwordHash, role: "admin" })
+      .onConflictDoUpdate({
+        target: users.username,
+        set: { password: passwordHash, role: "admin" },
+      })
+      .returning();
     return user;
   }
 

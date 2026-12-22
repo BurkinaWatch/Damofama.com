@@ -3,15 +3,22 @@ import { Strategy as LocalStrategy } from "passport-local";
 import type { Express } from "express";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
+import { randomBytes } from "node:crypto";
 import { pool } from "./db";
 import { storage } from "./storage";
-import { User as SelectUser } from "@shared/schema";
+import type { User as SelectUser } from "@shared/schema";
+import { verifyPassword } from "./password";
 
 const PostgresSessionStore = connectPg(session);
 
 export function setupAuth(app: Express) {
+  const isProduction = app.get("env") === "production";
+  if (isProduction && !process.env.SESSION_SECRET) {
+    throw new Error("SESSION_SECRET must be configured before production authentication starts.");
+  }
+
   const sessionSettings: session.SessionOptions = {
-    secret: process.env.SESSION_SECRET || "r3pl1t_s3cr3t_k3y",
+    secret: process.env.SESSION_SECRET || randomBytes(32).toString("hex"),
     resave: false,
     saveUninitialized: false,
     cookie: {
@@ -24,7 +31,7 @@ export function setupAuth(app: Express) {
     }),
   };
 
-  if (app.get("env") === "production") {
+  if (isProduction) {
     app.set("trust proxy", 1);
     sessionSettings.cookie = {
       secure: true,
@@ -41,9 +48,7 @@ export function setupAuth(app: Express) {
     new LocalStrategy(async (username, password, done) => {
       try {
         const user = await storage.getUserByUsername(username);
-        // In a real app, use bcrypt.compare here
-        // For development, plain text comparison is used
-        if (!user || user.password !== password) {
+        if (!user || !(await verifyPassword(password, user.password))) {
           return done(null, false, { message: "Invalid username or password" });
         }
         return done(null, user);
@@ -78,7 +83,7 @@ export function setupAuth(app: Express) {
         if (err) {
           return next(err);
         }
-        return res.json(user);
+        return res.json(toPublicUser(user as SelectUser));
       });
     })(req, res, next);
   });
@@ -94,9 +99,18 @@ export function setupAuth(app: Express) {
 
   app.get("/api/user", (req, res) => {
     if (req.isAuthenticated()) {
-      res.json(req.user);
+      res.json(toPublicUser(req.user as SelectUser));
     } else {
       res.status(401).json({ message: "Unauthorized" });
     }
   });
+}
+
+function toPublicUser(user: SelectUser) {
+  return {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    createdAt: user.createdAt,
+  };
 }

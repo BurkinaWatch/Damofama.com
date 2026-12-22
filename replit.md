@@ -81,7 +81,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Environment Variables Required
 - `DATABASE_URL`: PostgreSQL connection string
-- `SESSION_SECRET`: Secret for session encryption (optional, has default for development)
+- `SESSION_SECRET`: Required for production session encryption; development generates a temporary secret if omitted.
 
 ## Running on Replit
 
@@ -89,3 +89,11 @@ Preferred communication style: Simple, everyday language.
 - Start the app with `npm run dev` (the Replit “Start application” workflow runs this command).
 - Set `DATABASE_URL` to a PostgreSQL connection string before starting the server.
 - Normal development startup does not seed or update saved content. To seed intentionally, run `SEED_DATA=true npm run dev` against a development database. Production seeding remains opt-in with `SEED_PROD=true`.
+
+## Administrator account setup
+
+- No administrator account or shared default password is created during startup.
+- Add `ADMIN_USERNAME` as an environment variable and `ADMIN_PASSWORD` as a Replit Secret. Use a password with at least 12 characters.
+- Run `npm run admin:create` from the Replit Shell. The command creates the administrator or resets the password for that username, storing only a salted scrypt hash.
+- Remove `ADMIN_PASSWORD` from Replit Secrets after the command succeeds. Add it again only when intentionally resetting the account.
+- Existing accounts that still have plaintext passwords cannot sign in; reset each account with `npm run admin:create` using its username.
