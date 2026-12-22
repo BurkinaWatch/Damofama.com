@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { clsx } from "clsx";
 import { Logo } from "./Logo";
+import { InstallAppButton } from "./InstallAppButton";
 
 const links = [
   { href: "/", label: "Accueil" },
@@ -69,6 +70,7 @@ export function Navigation() {
               LIVE
             </a>
           </Link>
+          <InstallAppButton className="hidden lg:inline-flex ml-2 rounded-full px-3 py-2 text-[11px] uppercase tracking-wide" />
         </div>
 
         {/* Mobile Toggle */}
@@ -110,6 +112,7 @@ export function Navigation() {
                   LIVE
                 </a>
               </Link>
+              <InstallAppButton className="inline-flex mx-auto mt-3 w-full max-w-xs justify-center rounded-full px-5 py-3 md:hidden" />
               <div className="w-10 h-px bg-border mx-auto my-2" />
               <div className="flex flex-col gap-3 sm:gap-4">
                 <a href="https://www.facebook.com/share/1AHvShS3Qc/" target="_blank" rel="noopener noreferrer" className="text-xs sm:text-sm text-primary uppercase tracking-widest font-medium hover:text-primary/80 transition-colors">

@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "Damo Fama",
+  "short_name": "Damo Fama",
+  "description": "Le site officiel de Damo Fama : musique, vidéos, dates et actualités.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1c120d",
+  "theme_color": "#1c120d",
+  "icons": [
+    {
+      "src": "/pwa-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
