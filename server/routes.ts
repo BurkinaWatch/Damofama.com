@@ -481,8 +481,11 @@ export async function registerRoutes(
     }
   });
 
-  // Seed data
-  if (process.env.NODE_ENV !== "production" || process.env.SEED_PROD === "true") {
+  // Keep ordinary development startup read-only; seeding must be explicitly enabled.
+  const shouldSeed = process.env.NODE_ENV === "production"
+    ? process.env.SEED_PROD === "true"
+    : process.env.SEED_DATA === "true";
+  if (shouldSeed) {
     await seedDatabase();
   }
 

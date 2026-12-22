@@ -88,3 +88,4 @@ Preferred communication style: Simple, everyday language.
 - Install the locked dependencies with `npm ci`.
 - Start the app with `npm run dev` (the Replit “Start application” workflow runs this command).
 - Set `DATABASE_URL` to a PostgreSQL connection string before starting the server.
+- Normal development startup does not seed or update saved content. To seed intentionally, run `SEED_DATA=true npm run dev` against a development database. Production seeding remains opt-in with `SEED_PROD=true`.
