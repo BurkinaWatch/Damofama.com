@@ -112,6 +112,7 @@
   "overrides": {
     "proxy-addr": "^2.0.8",
     "fast-xml-parser": "^4.5.7",
+    "cross-spawn": "^7.1.2",
     "drizzle-kit": {
       "@esbuild-kit/esm-loader": "npm:tsx@^4.20.4"
     }

@@ -1,0 +1,1 @@
+- [Replit package firewall](package-firewall.md) — update blocked vulnerable lockfile packages safely without bypassing the firewall.

@@ -55,12 +55,16 @@ export async function initDatabase() {
         album_id INTEGER REFERENCES albums(id),
         title TEXT NOT NULL,
         audio_url TEXT NOT NULL,
+        spotify_url TEXT,
         photo_url TEXT,
         duration TEXT,
+        play_count INTEGER NOT NULL DEFAULT 0,
         is_single BOOLEAN DEFAULT FALSE,
         is_featured BOOLEAN DEFAULT FALSE,
         hidden BOOLEAN DEFAULT FALSE
       );
+      ALTER TABLE tracks ADD COLUMN IF NOT EXISTS spotify_url TEXT;
+      ALTER TABLE tracks ADD COLUMN IF NOT EXISTS play_count INTEGER NOT NULL DEFAULT 0;
       CREATE TABLE IF NOT EXISTS videos (
         id SERIAL PRIMARY KEY,
         title TEXT NOT NULL,

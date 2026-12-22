@@ -82,3 +82,9 @@ Preferred communication style: Simple, everyday language.
 ### Environment Variables Required
 - `DATABASE_URL`: PostgreSQL connection string
 - `SESSION_SECRET`: Secret for session encryption (optional, has default for development)
+
+## Running on Replit
+
+- Install the locked dependencies with `npm ci`.
+- Start the app with `npm run dev` (the Replit “Start application” workflow runs this command).
+- Set `DATABASE_URL` to a PostgreSQL connection string before starting the server.
