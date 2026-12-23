@@ -12,6 +12,8 @@
     "check": "tsc",
     "test:auth": "tsx --test server/password.test.ts",
     "admin:create": "tsx server/create-admin.ts",
+    "admin:create:dev": "tsx server/create-admin.ts --target=development",
+    "admin:create:railway": "tsx server/create-admin.ts --target=railway-production --confirm-production",
     "db:push": "drizzle-kit push",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx server/seed.ts",

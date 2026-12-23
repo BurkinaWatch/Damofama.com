@@ -95,6 +95,9 @@ Preferred communication style: Simple, everyday language.
 
 - No administrator account or shared default password is created during startup.
 - Add `ADMIN_USERNAME` as an environment variable and `ADMIN_PASSWORD` as a Replit Secret. Use a password with at least 12 characters.
-- Run `npm run admin:create` from the Replit Shell. The command creates the administrator or resets the password for that username, storing only a salted scrypt hash.
+- Choose the database target explicitly; `npm run admin:create` without a target fails instead of guessing.
+- For Replit development, run `npm run admin:create:dev` from the Replit Shell. It uses `DATABASE_URL` and refuses to run outside the Replit workspace.
+- For Railway production, configure `RAILWAY_DATABASE_URL` as a Replit Secret pointing to the Railway production database, then run `npm run admin:create:railway` from the Replit Shell. This command uses only `RAILWAY_DATABASE_URL`; it never falls back to `DATABASE_URL` and includes an explicit production confirmation.
+- Both commands create the administrator or reset the password for that username, storing only a salted scrypt hash. Resetting an existing account also invalidates its current sessions.
 - Remove `ADMIN_PASSWORD` from Replit Secrets after the command succeeds. Add it again only when intentionally resetting the account.
-- Existing accounts that still have plaintext passwords cannot sign in; reset each account with `npm run admin:create` using its username.
+- Existing accounts that still have plaintext passwords cannot sign in; reset each account with the command for the database where that account lives.
