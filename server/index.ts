@@ -94,11 +94,7 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  try {
-    await registerRoutes(httpServer, app);
-  } catch (error) {
-    log(`Failed to register routes: ${error instanceof Error ? error.message : String(error)}`, "error");
-  }
+  await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

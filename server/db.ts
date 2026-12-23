@@ -28,6 +28,7 @@ export async function initDatabase() {
   try {
     await migrate(db, {
       migrationsFolder: path.join(process.cwd(), "migrations"),
+      migrationsSchema: process.env.DRIZZLE_MIGRATIONS_SCHEMA ?? "drizzle",
     });
     console.log("Database migrations applied successfully.");
   } catch (error) {
