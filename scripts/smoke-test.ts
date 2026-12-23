@@ -34,6 +34,13 @@ function processOutput(
     .slice(-20_000);
 }
 
+function assertPasswordsNotLogged(stdout: string, stderr: string, passwords: string[]): void {
+  const output = [stdout, stderr].filter(Boolean).join("\n");
+  if (passwords.some((password) => password && output.includes(password))) {
+    throw new Error("The app wrote a submitted password to its logs.");
+  }
+}
+
 function assertProcessRunning(
   child: ChildProcess,
   stdout: string,
@@ -91,6 +98,7 @@ async function main(): Promise<void> {
   const schema = quoteIdentifier(schemaName);
   const smokeUsername = `smoke-admin-${randomUUID()}`;
   const smokePassword = randomBytes(24).toString("base64url");
+  const wrongSmokePassword = randomBytes(24).toString("base64url");
   const smokeSessionSecret = randomBytes(32).toString("hex");
   const setupPool = new Pool({ connectionString: databaseUrl });
   let schemaCreated = false;
@@ -98,7 +106,7 @@ async function main(): Promise<void> {
   let stdout = "";
   let stderr = "";
   let sessionCookie = "";
-  const sensitiveValues = [smokePassword, smokeSessionSecret];
+  const sensitiveValues = [smokePassword, wrongSmokePassword, smokeSessionSecret];
 
   try {
     await setupPool.query(`CREATE SCHEMA ${schema}`);
@@ -196,6 +204,32 @@ async function main(): Promise<void> {
 
     await createSmokeAdmin(smokeEnv);
 
+    const rejectedLoginResponse = await fetch(`http://127.0.0.1:${port}/api/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: smokeUsername, password: wrongSmokePassword }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (rejectedLoginResponse.status !== 401) {
+      throw new Error(
+        `/api/login with an incorrect password returned HTTP ${rejectedLoginResponse.status}, expected 401.\n${processOutput(stdout, stderr, sensitiveValues)}`,
+      );
+    }
+    if (rejectedLoginResponse.headers.has("set-cookie")) {
+      throw new Error("/api/login with an incorrect password set a session cookie.");
+    }
+
+    const afterRejectedLoginResponse = await fetch(`http://127.0.0.1:${port}/api/user`, {
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (afterRejectedLoginResponse.status !== 401) {
+      throw new Error(
+        `/api/user after an incorrect login returned HTTP ${afterRejectedLoginResponse.status}, expected 401.\n${processOutput(stdout, stderr, sensitiveValues)}`,
+      );
+    }
+    await delay(100);
+    assertPasswordsNotLogged(stdout, stderr, [wrongSmokePassword]);
+
     const loginResponse = await fetch(`http://127.0.0.1:${port}/api/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -253,7 +287,8 @@ async function main(): Promise<void> {
 
     await delay(100);
     assertProcessRunning(child, stdout, stderr, sensitiveValues);
-    console.log(`Smoke test passed: ${endpoints.join(", ")}, admin login, /api/user session, logout`);
+    assertPasswordsNotLogged(stdout, stderr, [smokePassword, wrongSmokePassword]);
+    console.log(`Smoke test passed: ${endpoints.join(", ")}, rejected admin login, admin login, /api/user session, logout`);
   } finally {
     if (child) await stopProcess(child);
     if (schemaCreated) {

@@ -10,6 +10,7 @@ import type { User as SelectUser } from "@shared/schema";
 import { verifyPassword } from "./password";
 
 const PostgresSessionStore = connectPg(session);
+const invalidCredentialsMessage = "Invalid username or password";
 
 export function setupAuth(app: Express) {
   const isProduction = app.get("env") === "production";
@@ -49,7 +50,7 @@ export function setupAuth(app: Express) {
       try {
         const user = await storage.getUserByUsername(username);
         if (!user || !(await verifyPassword(password, user.password))) {
-          return done(null, false, { message: "Invalid username or password" });
+          return done(null, false, { message: invalidCredentialsMessage });
         }
         return done(null, user);
       } catch (error) {
@@ -72,12 +73,12 @@ export function setupAuth(app: Express) {
   });
 
   app.post("/api/login", (req, res, next) => {
-    passport.authenticate("local", (err: any, user: any, info: any) => {
+    passport.authenticate("local", (err: any, user: any) => {
       if (err) {
         return next(err);
       }
       if (!user) {
-        return res.status(401).json({ message: info?.message || "Invalid credentials" });
+        return res.status(401).json({ message: invalidCredentialsMessage });
       }
       req.logIn(user, (err) => {
         if (err) {
