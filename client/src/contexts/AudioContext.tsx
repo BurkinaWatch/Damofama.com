@@ -37,7 +37,9 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     if (audioRef.current) {
       // Use absolute path for attached assets and ensure uploads are served correctly
       let audioUrl = track.audioUrl;
-      if (audioUrl.startsWith('attached_assets/')) {
+      if (/^\/?attached_assets\/DAMO_FAMA_-_TOUNGANATA(?:_.*)?\.mp3$/.test(audioUrl)) {
+        audioUrl = "/audio/tounganata.mp3";
+      } else if (audioUrl.startsWith('attached_assets/')) {
         audioUrl = `/${audioUrl}`;
       } else if (audioUrl.startsWith('uploads/')) {
         audioUrl = `/${audioUrl}`;

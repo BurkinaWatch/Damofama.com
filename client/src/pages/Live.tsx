@@ -28,7 +28,7 @@ export default function Live() {
       <section className="relative h-[80vh] min-h-[600px] w-full overflow-hidden flex items-center justify-center bg-black">
         <div className="absolute inset-0 z-0">
           <img 
-            src="/attached_assets/10_1767776421949.jpg" 
+            src="/site-assets/live-performance.jpg"
             alt="Damo Fama Live" 
             className="w-full h-full object-cover object-[center_20%]"
           />

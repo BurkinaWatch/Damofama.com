@@ -2,30 +2,18 @@ import { PageTransition, SectionReveal } from "@/components/PageTransition";
 import { motion } from "framer-motion";
 import { usePhotos } from "@/hooks/use-content";
 
-import damoImg1 from "@assets/optimized/LS2C6649_1766230961643.webp";
-import damoImg2 from "@assets/optimized/LS2C6650_1766230961643.webp";
-import damoImg3 from "@assets/optimized/LS2C6651_1766230961643.webp";
-import damoImg4 from "@assets/optimized/LS2C6652_1766230961644.webp";
-import damoImg5 from "@assets/optimized/LS2C6653_1766230961644.webp";
-import damoImg6 from "@assets/optimized/LS2C6654_1766230961644.webp";
-import damoImg7 from "@assets/optimized/LS2C6667_1766230961644.webp";
-import damoImg8 from "@assets/optimized/LS2C6668_1766230961644.webp";
-import damoImg9 from "@assets/optimized/LS2C6669_1766230961645.webp";
-import damoImg10 from "@assets/optimized/LS2C6649_1766386247799.webp";
-import damoImg11 from "@assets/optimized/DAMO_FAMA-3_1766384989330.webp";
-
 const defaultGalleryItems = [
-  { src: damoImg1, alt: "Damo Fama en concert - Performance live", category: "concert" },
-  { src: damoImg11, alt: "Damo Fama - Portrait officiel", category: "portrait" },
-  { src: damoImg2, alt: "Damo Fama sur scène", category: "concert" },
-  { src: damoImg3, alt: "Damo Fama avec sa guitare", category: "portrait" },
-  { src: damoImg4, alt: "Damo Fama - Performance acoustique", category: "concert" },
-  { src: damoImg5, alt: "Damo Fama en live", category: "concert" },
-  { src: damoImg6, alt: "Damo Fama - Moment scénique", category: "concert" },
-  { src: damoImg7, alt: "Damo Fama - Ambiance concert", category: "concert" },
-  { src: damoImg8, alt: "Damo Fama - Public en délire", category: "concert" },
-  { src: damoImg9, alt: "Damo Fama - Final de concert", category: "concert" },
-  { src: damoImg10, alt: "Damo Fama - Photo promotionnelle", category: "promo" },
+  { src: "/site-assets/gallery/LS2C6649_1766230961643.webp", alt: "Damo Fama en concert - Performance live", category: "concert" },
+  { src: "/site-assets/gallery/DAMO_FAMA-3_1766384989330.webp", alt: "Damo Fama - Portrait officiel", category: "portrait" },
+  { src: "/site-assets/gallery/LS2C6650_1766230961643.webp", alt: "Damo Fama sur scène", category: "concert" },
+  { src: "/site-assets/gallery/LS2C6651_1766230961643.webp", alt: "Damo Fama avec sa guitare", category: "portrait" },
+  { src: "/site-assets/gallery/LS2C6652_1766230961644.webp", alt: "Damo Fama - Performance acoustique", category: "concert" },
+  { src: "/site-assets/gallery/LS2C6653_1766230961644.webp", alt: "Damo Fama en live", category: "concert" },
+  { src: "/site-assets/gallery/LS2C6654_1766230961644.webp", alt: "Damo Fama - Moment scénique", category: "concert" },
+  { src: "/site-assets/gallery/LS2C6667_1766230961644.webp", alt: "Damo Fama - Ambiance concert", category: "concert" },
+  { src: "/site-assets/gallery/LS2C6668_1766230961644.webp", alt: "Damo Fama - Public en délire", category: "concert" },
+  { src: "/site-assets/gallery/LS2C6669_1766230961645.webp", alt: "Damo Fama - Final de concert", category: "concert" },
+  { src: "/site-assets/gallery/LS2C6649_1766386247799.webp", alt: "Damo Fama - Photo promotionnelle", category: "promo" },
 ];
 
 export default function Gallery() {
@@ -36,6 +24,9 @@ export default function Gallery() {
         .filter(p => p.imageUrl && p.imageUrl.trim() !== "")
         .map(p => {
           let src = p.imageUrl;
+          if (src.startsWith("/attached_assets/optimized/")) {
+            src = src.replace("/attached_assets/optimized/", "/site-assets/gallery/");
+          }
           // Si c'est une image de stockage cloud (commençant par /objects/), on l'utilise telle quelle
           // Si c'est une image téléchargée locale (commençant par /uploads/), on s'assure de l'extension
           if (src.startsWith('/uploads/')) {

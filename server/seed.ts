@@ -40,10 +40,10 @@ const videoData = [
 ];
 
 const photoData = [
-  { title: "Damo Fama en concert - Performance live", imageUrl: "/attached_assets/optimized/LS2C6649_1766230961643.webp", category: "concert" },
-  { title: "Damo Fama - Portrait officiel", imageUrl: "/attached_assets/optimized/DAMO_FAMA-3_1766384989330.webp", category: "portrait" },
-  { title: "Damo Fama sur scène", imageUrl: "/attached_assets/optimized/LS2C6650_1766230961643.webp", category: "concert" },
-  { title: "Damo Fama avec sa guitare", imageUrl: "/attached_assets/optimized/LS2C6651_1766230961643.webp", category: "portrait" },
+  { title: "Damo Fama en concert - Performance live", imageUrl: "/site-assets/gallery/LS2C6649_1766230961643.webp", category: "concert" },
+  { title: "Damo Fama - Portrait officiel", imageUrl: "/site-assets/gallery/DAMO_FAMA-3_1766384989330.webp", category: "portrait" },
+  { title: "Damo Fama sur scène", imageUrl: "/site-assets/gallery/LS2C6650_1766230961643.webp", category: "concert" },
+  { title: "Damo Fama avec sa guitare", imageUrl: "/site-assets/gallery/LS2C6651_1766230961643.webp", category: "portrait" },
 ];
 
 function shouldResetContent(args: string[]) {

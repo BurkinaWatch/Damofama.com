@@ -502,7 +502,7 @@ async function seedDatabase() {
   if (featured) {
     await storage.updateTrack(featured.id, {
       ...featured,
-      audioUrl: "/attached_assets/DAMO_FAMA_-_TOUNGANATA_1767356408342.mp3",
+      audioUrl: "/audio/tounganata.mp3",
       isFeatured: true
     });
     console.log(`Featured track updated: ${featured.title} (${featured.id})`);
@@ -624,7 +624,7 @@ async function seedDatabase() {
     if (featured) {
       await storage.updateTrack(featured.id, {
         ...featured,
-        audioUrl: "/attached_assets/DAMO_FAMA_-_TOUNGANATA_1767356408342.mp3",
+        audioUrl: "/audio/tounganata.mp3",
         isFeatured: true
       });
       console.log(`Featured track updated: ${featured.title} (${featured.id})`);

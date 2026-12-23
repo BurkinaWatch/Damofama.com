@@ -1,5 +1,6 @@
 import { Link } from "wouter";
-import logoImage from "@assets/LOGO_1766926511815.png";
+
+const logoImage = "/site-assets/brand-logo.png";
 
 interface LogoProps {
   className?: string;
