@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
@@ -20,16 +20,58 @@ function quoteIdentifier(identifier: string): string {
   return `"${identifier.replaceAll('"', '""')}"`;
 }
 
-function processOutput(stdout: string, stderr: string): string {
-  return [stdout, stderr].filter(Boolean).join("\n").slice(-20_000);
+function processOutput(
+  stdout: string,
+  stderr: string,
+  sensitiveValues: string[] = [],
+): string {
+  let output = [stdout, stderr].filter(Boolean).join("\n");
+  for (const value of sensitiveValues) {
+    if (value) output = output.replaceAll(value, "[REDACTED]");
+  }
+  return output
+    .replace(/connect\.sid=[^;\s,"]+/gi, "connect.sid=[REDACTED]")
+    .slice(-20_000);
 }
 
-function assertProcessRunning(child: ChildProcess, stdout: string, stderr: string): void {
+function assertProcessRunning(
+  child: ChildProcess,
+  stdout: string,
+  stderr: string,
+  sensitiveValues: string[] = [],
+): void {
   if (child.exitCode !== null || child.signalCode !== null) {
     throw new Error(
-      `The app exited before the smoke test completed (exit code: ${child.exitCode ?? "none"}, signal: ${child.signalCode ?? "none"}).\n${processOutput(stdout, stderr)}`,
+      `The app exited before the smoke test completed (exit code: ${child.exitCode ?? "none"}, signal: ${child.signalCode ?? "none"}).\n${processOutput(stdout, stderr, sensitiveValues)}`,
     );
   }
+}
+
+async function createSmokeAdmin(env: NodeJS.ProcessEnv): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(
+      process.execPath,
+      ["node_modules/tsx/dist/cli.mjs", "server/create-admin.ts"],
+      { cwd: projectRoot, env, stdio: "ignore" },
+    );
+    const timeout = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("Administrator provisioning command timed out."));
+    }, startupTimeoutMs);
+
+    child.once("error", () => {
+      clearTimeout(timeout);
+      reject(new Error("Could not start the administrator provisioning command."));
+    });
+    child.once("exit", (code) => {
+      clearTimeout(timeout);
+      if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error(`Administrator provisioning command exited with code ${code ?? "none"}.`));
+      }
+    });
+  });
 }
 
 async function stopProcess(child: ChildProcess): Promise<void> {
@@ -47,11 +89,16 @@ async function stopProcess(child: ChildProcess): Promise<void> {
 async function main(): Promise<void> {
   const schemaName = `smoke_${randomUUID().replaceAll("-", "")}`;
   const schema = quoteIdentifier(schemaName);
+  const smokeUsername = `smoke-admin-${randomUUID()}`;
+  const smokePassword = randomBytes(24).toString("base64url");
+  const smokeSessionSecret = randomBytes(32).toString("hex");
   const setupPool = new Pool({ connectionString: databaseUrl });
   let schemaCreated = false;
   let child: ChildProcess | undefined;
   let stdout = "";
   let stderr = "";
+  let sessionCookie = "";
+  const sensitiveValues = [smokePassword, smokeSessionSecret];
 
   try {
     await setupPool.query(`CREATE SCHEMA ${schema}`);
@@ -78,18 +125,23 @@ async function main(): Promise<void> {
       portServer.close((error) => (error ? reject(error) : resolve()));
     });
 
+    const smokeEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      DATABASE_URL: scopedUrl.toString(),
+      DRIZZLE_MIGRATIONS_SCHEMA: schemaName,
+      NODE_ENV: "development",
+      PORT: String(port),
+      SESSION_SECRET: smokeSessionSecret,
+      ADMIN_USERNAME: smokeUsername,
+      ADMIN_PASSWORD: smokePassword,
+    };
+
     child = spawn(
       process.execPath,
       ["node_modules/tsx/dist/cli.mjs", "server/index.ts"],
       {
         cwd: projectRoot,
-        env: {
-          ...process.env,
-          DATABASE_URL: scopedUrl.toString(),
-          DRIZZLE_MIGRATIONS_SCHEMA: schemaName,
-          NODE_ENV: "development",
-          PORT: String(port),
-        },
+        env: smokeEnv,
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
@@ -102,17 +154,17 @@ async function main(): Promise<void> {
 
     const deadline = Date.now() + startupTimeoutMs;
     while (!stdout.includes(`serving on port ${port}`)) {
-      assertProcessRunning(child, stdout, stderr);
+      assertProcessRunning(child, stdout, stderr, sensitiveValues);
       if (Date.now() >= deadline) {
         throw new Error(
-          `The app did not finish starting within ${startupTimeoutMs / 1000} seconds.\n${processOutput(stdout, stderr)}`,
+          `The app did not finish starting within ${startupTimeoutMs / 1000} seconds.\n${processOutput(stdout, stderr, sensitiveValues)}`,
         );
       }
       await delay(100);
     }
 
     for (const endpoint of endpoints) {
-      assertProcessRunning(child, stdout, stderr);
+      assertProcessRunning(child, stdout, stderr, sensitiveValues);
       const response = await fetch(`http://127.0.0.1:${port}${endpoint}`, {
         signal: AbortSignal.timeout(10_000),
       });
@@ -120,7 +172,7 @@ async function main(): Promise<void> {
 
       if (!response.ok) {
         throw new Error(
-          `${endpoint} returned HTTP ${response.status}: ${body.slice(0, 1_000)}\n${processOutput(stdout, stderr)}`,
+          `${endpoint} returned HTTP ${response.status}: ${body.slice(0, 1_000)}\n${processOutput(stdout, stderr, sensitiveValues)}`,
         );
       }
 
@@ -135,9 +187,73 @@ async function main(): Promise<void> {
       }
     }
 
+    const unauthenticatedResponse = await fetch(`http://127.0.0.1:${port}/api/user`, {
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (unauthenticatedResponse.status !== 401) {
+      throw new Error(`/api/user without a session returned HTTP ${unauthenticatedResponse.status}, expected 401.`);
+    }
+
+    await createSmokeAdmin(smokeEnv);
+
+    const loginResponse = await fetch(`http://127.0.0.1:${port}/api/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: smokeUsername, password: smokePassword }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!loginResponse.ok) {
+      throw new Error(
+        `/api/login returned HTTP ${loginResponse.status}.\n${processOutput(stdout, stderr, sensitiveValues)}`,
+      );
+    }
+    const loginUser = await loginResponse.json() as { username?: string; role?: string };
+    if (loginUser.username !== smokeUsername || loginUser.role !== "admin") {
+      throw new Error("/api/login did not return the expected administrator account.");
+    }
+
+    sessionCookie = loginResponse.headers.get("set-cookie")?.split(";")[0] ?? "";
+    if (!sessionCookie) {
+      throw new Error("/api/login succeeded but did not set a session cookie.");
+    }
+    sensitiveValues.push(sessionCookie, sessionCookie.split("=")[1] ?? "");
+
+    const authenticatedResponse = await fetch(`http://127.0.0.1:${port}/api/user`, {
+      headers: { Cookie: sessionCookie },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!authenticatedResponse.ok) {
+      throw new Error(
+        `/api/user with the login session returned HTTP ${authenticatedResponse.status}.\n${processOutput(stdout, stderr, sensitiveValues)}`,
+      );
+    }
+    const authenticatedUser = await authenticatedResponse.json() as { username?: string; role?: string };
+    if (authenticatedUser.username !== smokeUsername || authenticatedUser.role !== "admin") {
+      throw new Error("/api/user did not return the expected authenticated administrator.");
+    }
+
+    const logoutResponse = await fetch(`http://127.0.0.1:${port}/api/logout`, {
+      method: "POST",
+      headers: { Cookie: sessionCookie },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!logoutResponse.ok) {
+      throw new Error(`/api/logout returned HTTP ${logoutResponse.status}.`);
+    }
+
+    const loggedOutResponse = await fetch(`http://127.0.0.1:${port}/api/user`, {
+      headers: { Cookie: sessionCookie },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (loggedOutResponse.status !== 401) {
+      throw new Error(
+        `/api/user after logout returned HTTP ${loggedOutResponse.status}, expected 401.\n${processOutput(stdout, stderr, sensitiveValues)}`,
+      );
+    }
+
     await delay(100);
-    assertProcessRunning(child, stdout, stderr);
-    console.log(`Smoke test passed: ${endpoints.join(", ")}`);
+    assertProcessRunning(child, stdout, stderr, sensitiveValues);
+    console.log(`Smoke test passed: ${endpoints.join(", ")}, admin login, /api/user session, logout`);
   } finally {
     if (child) await stopProcess(child);
     if (schemaCreated) {
