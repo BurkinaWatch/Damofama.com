@@ -7,7 +7,7 @@ import {
   type Press, type InsertPress, type Photo, type InsertPhoto,
   type Message, type InsertMessage
 } from "@shared/schema";
-import { eq, desc, asc } from "drizzle-orm";
+import { eq, desc, asc, sql } from "drizzle-orm";
 import { hashPassword } from "./password";
 
 export interface IStorage {
@@ -82,15 +82,30 @@ export class DatabaseStorage implements IStorage {
 
   async upsertAdminUser(username: string, password: string): Promise<User> {
     const passwordHash = await hashPassword(password);
-    const [user] = await db
-      .insert(users)
-      .values({ username, password: passwordHash, role: "admin" })
-      .onConflictDoUpdate({
-        target: users.username,
-        set: { password: passwordHash, role: "admin" },
-      })
-      .returning();
-    return user;
+    return await db.transaction(async (tx) => {
+      const [user] = await tx
+        .insert(users)
+        .values({ username, password: passwordHash, role: "admin" })
+        .onConflictDoUpdate({
+          target: users.username,
+          set: { password: passwordHash, role: "admin" },
+        })
+        .returning();
+
+      // connect-pg-simple stores Passport's serialized user ID in sess.passport.user.
+      // The table is created when auth starts, so it may not exist during first-time setup.
+      const sessionTable = await tx.execute(
+        sql`SELECT to_regclass('session')::text AS table_name`,
+      );
+      if (sessionTable.rows[0]?.table_name) {
+        await tx.execute(sql`
+          DELETE FROM "session"
+          WHERE sess -> 'passport' ->> 'user' = ${String(user.id)}
+        `);
+      }
+
+      return user;
+    });
   }
 
   async getContentBlocks(): Promise<ContentBlock[]> {
