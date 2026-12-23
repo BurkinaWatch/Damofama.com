@@ -50,3 +50,6 @@ integrations = ["javascript_object_storage:2.0.0"]
 [userenv.shared]
 PUBLIC_OBJECT_SEARCH_PATHS = "/damo-fama-public"
 PRIVATE_OBJECT_DIR = "/damo-fama-private"
+
+[userenv.development]
+ADMIN_USERNAME = "AdamaDiabate"
