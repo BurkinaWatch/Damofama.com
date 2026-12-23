@@ -89,6 +89,7 @@ Preferred communication style: Simple, everyday language.
 - Start the app with `npm run dev` (the Replit “Start application” workflow runs this command).
 - Set `DATABASE_URL` to a PostgreSQL connection string before starting the server.
 - Normal development startup does not seed or update saved content. To seed intentionally, run `SEED_DATA=true npm run dev` against a development database. Production seeding remains opt-in with `SEED_PROD=true`.
+- `npm run db:seed` safely adds only missing sample press articles, videos, and photos; it keeps existing records unchanged. To deliberately replace all saved press, videos, and photos with the sample set, run `npm run db:seed:reset`. This reset command is destructive and should only be used when that replacement is intended.
 
 ## Administrator account setup
 

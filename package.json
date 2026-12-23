@@ -13,7 +13,8 @@
     "admin:create": "tsx server/create-admin.ts",
     "db:push": "drizzle-kit push",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed": "tsx server/seed.ts"
+    "db:seed": "tsx server/seed.ts",
+    "db:seed:reset": "tsx server/seed.ts --reset-content"
   },
   "dependencies": {
     "@google-cloud/storage": "^7.18.0",
