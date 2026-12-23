@@ -18,7 +18,7 @@ import {
   insertAlbumSchema, insertTrackSchema, insertEventSchema, insertVideoSchema, insertPressSchema, insertPhotoSchema,
   type InsertAlbum, type InsertTrack, type InsertEvent, type InsertVideo, type InsertPress, type InsertPhoto
 } from "@shared/schema";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { FileUploadButton } from "@/components/FileUploadButton";
 import { useToast } from "@/hooks/use-toast";
@@ -88,9 +88,11 @@ function AlbumsManager() {
       <div className="flex justify-between items-center">
         <h2 className="text-xl font-bold">Albums</h2>
         <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button><Plus size={16} className="mr-2" /> Ajouter Album</Button>
-          </DialogTrigger>
+          <Button onClick={() => {
+            setEditingId(null);
+            form.reset({ title: "", coverImage: "", description: "" });
+            setOpen(true);
+          }}><Plus size={16} className="mr-2" /> Ajouter Album</Button>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>{editingId ? "Modifier Album" : "Nouvel Album"}</DialogTitle>
@@ -599,9 +601,11 @@ function PressManager() {
 function PhotosManager() {
   const { data: photos = [] } = usePhotos(true);
   const createPhoto = useCreatePhoto();
+  const updatePhoto = useUpdatePhoto();
   const deletePhoto = useDeletePhoto();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const form = useForm<InsertPhoto>({
     resolver: zodResolver(insertPhotoSchema),
@@ -609,8 +613,29 @@ function PhotosManager() {
   });
 
   const onSubmit = (data: InsertPhoto) => {
+    if (editingId !== null) {
+      updatePhoto.mutate({ id: editingId, data }, {
+        onSuccess: () => {
+          setOpen(false);
+          setEditingId(null);
+          form.reset({ title: "", imageUrl: "", category: "concert" });
+          toast({ title: "Photo mise à jour" });
+        },
+        onError: (err: Error) => toast({
+          title: "Erreur lors de la mise à jour",
+          description: err.message,
+          variant: "destructive",
+        }),
+      });
+      return;
+    }
+
     createPhoto.mutate(data, {
-      onSuccess: () => { setOpen(false); form.reset(); toast({ title: "Photo ajoutée" }); },
+      onSuccess: () => {
+        setOpen(false);
+        form.reset({ title: "", imageUrl: "", category: "concert" });
+        toast({ title: "Photo ajoutée" });
+      },
       onError: (err: any) => toast({ 
         title: "Erreur lors de l'ajout", 
         description: err.message,
@@ -623,11 +648,15 @@ function PhotosManager() {
     <div className="space-y-4">
       <div className="flex justify-between items-center">
         <h2 className="text-xl font-bold">Photos</h2>
-        <Button onClick={() => { form.reset(); setOpen(true); }}><Plus size={16} className="mr-2" /> Ajouter Photo</Button>
+        <Button onClick={() => {
+          setEditingId(null);
+          form.reset({ title: "", imageUrl: "", category: "concert" });
+          setOpen(true);
+        }}><Plus size={16} className="mr-2" /> Ajouter Photo</Button>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Nouvelle Photo</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editingId !== null ? "Modifier la photo" : "Nouvelle Photo"}</DialogTitle></DialogHeader>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <Input {...form.register("title")} placeholder="Titre" />
             <div className="flex gap-2">
@@ -635,7 +664,9 @@ function PhotosManager() {
               <FileUploadButton accept="image/*" onUploadComplete={(path) => form.setValue("imageUrl", path)} />
             </div>
             <Input {...form.register("category")} placeholder="Catégorie" />
-            <Button type="submit">Ajouter</Button>
+            <Button type="submit" disabled={createPhoto.isPending || updatePhoto.isPending}>
+              {editingId !== null ? "Enregistrer" : "Ajouter"}
+            </Button>
           </form>
         </DialogContent>
       </Dialog>
@@ -643,7 +674,25 @@ function PhotosManager() {
         {photos.map(photo => (
           <div key={photo.id} className="relative group aspect-square">
             <img src={photo.imageUrl} alt={photo.title} className="w-full h-full object-cover rounded border" />
-            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 focus-within:opacity-100 flex items-center justify-center gap-2 transition-opacity">
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={`Modifier ${photo.title}`}
+                onClick={() => {
+                  setEditingId(photo.id);
+                  form.reset({
+                    title: photo.title,
+                    imageUrl: photo.imageUrl,
+                    category: photo.category ?? "concert",
+                    displayOrder: photo.displayOrder ?? 0,
+                    hidden: photo.hidden ?? false,
+                  });
+                  setOpen(true);
+                }}
+              >
+                <Edit2 size={16} />
+              </Button>
               <Button variant="destructive" size="icon" onClick={() => deletePhoto.mutate(photo.id)}><Trash2 size={16} /></Button>
             </div>
           </div>
@@ -654,12 +703,14 @@ function PhotosManager() {
 }
 
 function MessagesManager() {
-  const { data: messages = [] } = useMessages();
+  const { data: messages = [], isLoading, error } = useMessages();
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-bold">Messages reçus</h2>
       <div className="grid gap-4">
-        {messages.length === 0 && <p className="text-muted-foreground">Aucun message.</p>}
+        {isLoading && <p className="text-muted-foreground">Chargement des messages…</p>}
+        {error && <p role="alert" className="text-destructive">Impossible de charger les messages. Réessaie plus tard.</p>}
+        {messages.length === 0 && !isLoading && !error && <p className="text-muted-foreground">Aucun message.</p>}
         {messages.map(msg => (
           <div key={msg.id} className="p-4 border rounded bg-card space-y-2">
             <div className="flex justify-between font-bold">
@@ -681,7 +732,7 @@ function AdminDashboard({ logout }: { logout: any }) {
     { value: "albums", label: "Albums" },
     { value: "tracks", label: "Musique" },
     { value: "videos", label: "Vidéos" },
-    { value: "events", label: "Events" },
+    { value: "events", label: "Événements" },
     { value: "press", label: "Presse" },
     { value: "photos", label: "Photos" },
     { value: "messages", label: "Contact" },
@@ -698,15 +749,13 @@ function AdminDashboard({ logout }: { logout: any }) {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <div className="overflow-x-auto mb-6">
-            <TabsList className="inline-flex w-auto min-w-max">
-              {tabs.map((tab) => (
-                <TabsTrigger key={tab.value} value={tab.value} className="px-4 py-2" data-testid={`tab-${tab.value}`}>
-                  {tab.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
+          <TabsList aria-label="Sections de gestion" className="h-auto w-full flex-wrap justify-start gap-1 mb-6">
+            {tabs.map((tab) => (
+              <TabsTrigger key={tab.value} value={tab.value} className="px-4 py-2" data-testid={`tab-${tab.value}`}>
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
           
           <TabsContent value="albums"><AlbumsManager /></TabsContent>
           <TabsContent value="tracks"><TracksManager /></TabsContent>

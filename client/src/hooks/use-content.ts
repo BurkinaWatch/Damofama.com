@@ -404,7 +404,7 @@ export function useMessages() {
   return useQuery({
     queryKey: [api.contact.list.path],
     queryFn: async () => {
-      const res = await fetch(api.contact.list.path);
+      const res = await fetch(api.contact.list.path, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch messages");
       return api.contact.list.responses[200].parse(await res.json());
     },
