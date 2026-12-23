@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "NODE_ENV=development tsx server/index.ts",
     "test:smoke": "tsx scripts/smoke-test.ts",
-    "build": "tsx script/build.ts",
+    "build": "npm run check:site-assets && tsx script/build.ts",
+    "check:site-assets": "node scripts/check-site-assets.js",
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
     "test:auth": "tsx --test server/password.test.ts",
