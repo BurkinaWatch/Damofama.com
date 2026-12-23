@@ -23,6 +23,7 @@ export function setupAuth(app: Express) {
     resave: false,
     saveUninitialized: false,
     cookie: {
+      secure: isProduction,
       sameSite: "lax",
       httpOnly: true,
     },
@@ -34,11 +35,6 @@ export function setupAuth(app: Express) {
 
   if (isProduction) {
     app.set("trust proxy", 1);
-    sessionSettings.cookie = {
-      secure: true,
-      sameSite: "lax",
-      httpOnly: true,
-    };
   }
 
   app.use(session(sessionSettings));

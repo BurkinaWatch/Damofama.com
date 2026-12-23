@@ -93,6 +93,99 @@ async function stopProcess(child: ChildProcess): Promise<void> {
   ]);
 }
 
+async function startProductionAuthProbe(
+  env: NodeJS.ProcessEnv,
+  sensitiveValues: string[],
+): Promise<{ child: ChildProcess; port: number }> {
+  const { createServer } = await import("node:net");
+  const portServer = createServer();
+  const port = await new Promise<number>((resolve, reject) => {
+    portServer.once("error", reject);
+    portServer.listen(0, "127.0.0.1", () => {
+      const address = portServer.address();
+      if (!address || typeof address === "string") {
+        reject(new Error("Could not allocate a local port for the production auth test."));
+        return;
+      }
+      resolve(address.port);
+    });
+  });
+  await new Promise<void>((resolve, reject) => {
+    portServer.close((error) => (error ? reject(error) : resolve()));
+  });
+
+  const probeEnv = {
+    ...env,
+    NODE_ENV: "production",
+    PORT: String(port),
+  };
+  const probeSource = `
+    import express from "express";
+    import { setupAuth } from "./server/auth.ts";
+
+    const app = express();
+    app.use(express.json());
+    app.use(express.urlencoded({ extended: false }));
+    setupAuth(app);
+    app.listen(Number(process.env.PORT), "127.0.0.1", () => {
+      console.log("production auth probe listening on port " + process.env.PORT);
+    });
+  `;
+  const child = spawn(
+    process.execPath,
+    ["node_modules/tsx/dist/cli.mjs", "--eval", probeSource],
+    { cwd: projectRoot, env: probeEnv, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  let stdout = "";
+  let stderr = "";
+  child.stdout?.on("data", (chunk: Buffer) => {
+    stdout += chunk.toString();
+  });
+  child.stderr?.on("data", (chunk: Buffer) => {
+    stderr += chunk.toString();
+  });
+
+  const deadline = Date.now() + startupTimeoutMs;
+  try {
+    while (!stdout.includes(`production auth probe listening on port ${port}`)) {
+      assertProcessRunning(child, stdout, stderr, sensitiveValues);
+      if (Date.now() >= deadline) {
+        throw new Error(
+          `The production auth test did not start within ${startupTimeoutMs / 1000} seconds.\n${processOutput(stdout, stderr, sensitiveValues)}`,
+        );
+      }
+      await delay(100);
+    }
+  } catch (error) {
+    await stopProcess(child);
+    throw error;
+  }
+
+  return { child, port };
+}
+
+function assertProductionSessionCookie(setCookie: string): string {
+  const [cookiePair, ...attributes] = setCookie.split(";");
+  const parsedAttributes = new Map(
+    attributes.map((attribute) => {
+      const [name, ...value] = attribute.trim().split("=");
+      return [name.toLowerCase(), value.join("=").toLowerCase()];
+    }),
+  );
+
+  if (!cookiePair || !parsedAttributes.has("secure")) {
+    throw new Error("The production session cookie is missing the Secure attribute.");
+  }
+  if (!parsedAttributes.has("httponly")) {
+    throw new Error("The production session cookie is missing the HttpOnly attribute.");
+  }
+  if (parsedAttributes.get("samesite") !== "lax") {
+    throw new Error("The production session cookie must use SameSite=Lax.");
+  }
+
+  return cookiePair;
+}
+
 async function main(): Promise<void> {
   const schemaName = `smoke_${randomUUID().replaceAll("-", "")}`;
   const schema = quoteIdentifier(schemaName);
@@ -103,6 +196,7 @@ async function main(): Promise<void> {
   const setupPool = new Pool({ connectionString: databaseUrl });
   let schemaCreated = false;
   let child: ChildProcess | undefined;
+  let productionAuthChild: ChildProcess | undefined;
   let stdout = "";
   let stderr = "";
   let sessionCookie = "";
@@ -285,11 +379,66 @@ async function main(): Promise<void> {
       );
     }
 
+    const productionAuthProbe = await startProductionAuthProbe(smokeEnv, sensitiveValues);
+    productionAuthChild = productionAuthProbe.child;
+    const productionLoginResponse = await fetch(
+      `http://127.0.0.1:${productionAuthProbe.port}/api/login`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-Proto": "https",
+        },
+        body: JSON.stringify({ username: smokeUsername, password: smokePassword }),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!productionLoginResponse.ok) {
+      throw new Error(
+        `Production /api/login returned HTTP ${productionLoginResponse.status}.`,
+      );
+    }
+    const productionSetCookie = productionLoginResponse.headers.get("set-cookie") ?? "";
+    const productionSessionCookie = assertProductionSessionCookie(productionSetCookie);
+    sensitiveValues.push(
+      productionSessionCookie,
+      productionSessionCookie.split("=")[1] ?? "",
+    );
+
+    const productionAuthenticatedResponse = await fetch(
+      `http://127.0.0.1:${productionAuthProbe.port}/api/user`,
+      {
+        headers: {
+          Cookie: productionSessionCookie,
+          "X-Forwarded-Proto": "https",
+        },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!productionAuthenticatedResponse.ok) {
+      throw new Error(
+        `Production /api/user with the proxy-forwarded login session returned HTTP ${productionAuthenticatedResponse.status}.`,
+      );
+    }
+    const productionUser = await productionAuthenticatedResponse.json() as {
+      username?: string;
+      role?: string;
+    };
+    if (productionUser.username !== smokeUsername || productionUser.role !== "admin") {
+      throw new Error("The production auth test did not preserve the session behind the proxy.");
+    }
+
+    await stopProcess(productionAuthChild);
+    productionAuthChild = undefined;
+
     await delay(100);
     assertProcessRunning(child, stdout, stderr, sensitiveValues);
     assertPasswordsNotLogged(stdout, stderr, [smokePassword, wrongSmokePassword]);
-    console.log(`Smoke test passed: ${endpoints.join(", ")}, rejected admin login, admin login, /api/user session, logout`);
+    console.log(
+      `Smoke test passed: ${endpoints.join(", ")}, rejected admin login, admin login, /api/user session, logout, production proxy cookie security`,
+    );
   } finally {
+    if (productionAuthChild) await stopProcess(productionAuthChild);
     if (child) await stopProcess(child);
     if (schemaCreated) {
       await setupPool.query(`DROP SCHEMA ${schema} CASCADE`);
